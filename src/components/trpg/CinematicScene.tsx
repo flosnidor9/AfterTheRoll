@@ -75,12 +75,13 @@ export default function CinematicScene({ scene, replay, baseUrl, onPendingChange
     <div className="absolute inset-0" style={{ transform: `scale(${fitScale})`, transformOrigin: '50% 50%' }}>
           <AnimatePresence initial={false}>
             {showForeground && foregroundSource && !failedSources.has(foregroundSource) && <motion.div key={foregroundSource} initial={{ opacity: 0 }} animate={{ opacity: loadedSources.has(foregroundSource) ? 1 : 0 }} exit={{ opacity: 0 }} transition={transition}
-              className={foreground ? 'absolute left-1/2 top-1/2' : 'absolute inset-[6%]'}
+              className={foreground ? 'absolute left-1/2 top-1/2 z-0' : 'absolute inset-[6%] z-0'}
               style={foreground ? { width: `${foreground.width * BOARD_UNIT_REM}rem`, height: `${foreground.height * BOARD_UNIT_REM}rem`, marginLeft: `${(foreground.x - foreground.width / 2) * BOARD_UNIT_REM}rem`, marginTop: `${(foreground.y - foreground.height / 2) * BOARD_UNIT_REM}rem` } : undefined}>
               <CinematicSceneImage src={foregroundSource} alt={scene.foreground ? "현재 전경" : "현재 배경"} className={foreground ? 'object-fill' : 'object-contain'} onLoaded={loaded} onFailed={failed} />
             </motion.div>}
           </AnimatePresence>
-          <div className="absolute inset-0" style={{ zIndex: 1 }}>
+          {/* Share the board stacking context so negative object orders sit behind the foreground. */}
+          <div className="absolute inset-0">
             <AnimatePresence initial={false}>
               {validObjects.map(object => {
                 const src = replayMediaSource(object.imageUrl, replay.assets, baseUrl);
