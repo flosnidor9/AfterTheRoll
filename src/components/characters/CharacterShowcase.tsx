@@ -14,6 +14,7 @@ import CharacterUploadButton from './CharacterUploadButton';
 import CharacterManagementActions from './CharacterManagementActions';
 import CharacterRoster from './CharacterRoster';
 import CharacterPortrait from './CharacterPortrait';
+import CharacterPrintBackdrop from './CharacterPrintBackdrop';
 import CharacterInformation from './CharacterInformation';
 import CharacterSelectionBackdrop, { characterWash } from './CharacterSelectionBackdrop';
 
@@ -98,6 +99,9 @@ export default function CharacterShowcase({ characters, sessionLogLinks = [] }: 
       {active ? <section data-character-stage aria-label={`${active.name} 포트레이트와 프로필`} className="relative flex min-w-0 flex-col gap-[0.25rem] @3xl/character:block @3xl/character:h-[calc(100vh-8rem)] @3xl/character:min-h-0 @3xl/character:max-h-[58rem]">
         <div className="relative z-[3] pt-[1rem] @3xl/character:hidden">{heading}</div>
         <div className="relative order-1 h-[clamp(15rem,38vh,24rem)] w-full @3xl/character:absolute @3xl/character:bottom-0 @3xl/character:right-[4%] @3xl/character:top-[3rem] @3xl/character:left-[34%] @3xl/character:h-auto @3xl/character:min-h-0 @3xl/character:w-auto">
+          <AnimatePresence initial={false}>
+            <CharacterPrintBackdrop key={`${active.id}-${active.portrait.cropped}`} src={active.portrait.cropped} color={characterColor} reducedMotion={reducedMotion} />
+          </AnimatePresence>
           <div className="relative size-full" style={{ perspective: '80rem' }}>
             <AnimatePresence initial={false}>
               <motion.div key={`${active.id}-${expression?.id}`} className="absolute inset-0 will-change-transform" initial={{ opacity: 0, x: reducedMotion ? 0 : PORTRAIT_ENTER_X }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reducedMotion ? 0 : '-1rem' }} transition={transition}>
