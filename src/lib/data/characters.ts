@@ -13,6 +13,11 @@ export type CharacterSticker = {
 };
 
 export type CharacterStat = { label: string; value: string };
+export type CharacterPortraitCategory = {
+  id: string;
+  name: string;
+  expressions: { id: string; name: string; src: string }[];
+};
 
 export type CocCharacterData = {
   characteristics: CharacterStat[];
@@ -53,6 +58,7 @@ export type Character = {
   copyright?: CharacterCopyright;
   stickers?: CharacterSticker[];
   portrait: { original: string; cropped: string; crop: CharacterCrop };
+  portraitCategories?: CharacterPortraitCategory[];
   links: Record<string, string | undefined>;
   sessionKeys: string[];
   createdAt: string;
@@ -61,6 +67,7 @@ export type Character = {
 
 const CHARACTER_ARCHIVE_PATH = path.join(TRPG_PUBLIC_ROOT, 'characters', 'characters.json');
 const CHARACTER_IMAGE_PATH_PREFIX = '/images/characters/';
+const DEVELOPMENT_CHARACTER_IMAGE_PATH_PREFIX = '/trpg-logs/images/characters/';
 const DEPLOYED_CHARACTER_IMAGE_PATH_PREFIX = `${process.env.NEXT_PUBLIC_BASE_PATH ?? '/AfterTheRoll'}${CHARACTER_IMAGE_PATH_PREFIX}`;
 
 type CharacterArchive = { characters?: Character[] };
@@ -70,7 +77,9 @@ function toCharacterAssetUrl(value: string) {
     ? CHARACTER_IMAGE_PATH_PREFIX
     : value.startsWith(DEPLOYED_CHARACTER_IMAGE_PATH_PREFIX)
       ? DEPLOYED_CHARACTER_IMAGE_PATH_PREFIX
-      : null;
+      : value.startsWith(DEVELOPMENT_CHARACTER_IMAGE_PATH_PREFIX)
+        ? DEVELOPMENT_CHARACTER_IMAGE_PATH_PREFIX
+        : null;
   if (!prefix) return value;
   return `${TRPG_ASSET_PREFIX}/characters/${value.slice(prefix.length)}`;
 }
@@ -93,6 +102,10 @@ export function getCharacters(): Character[] {
         cropped: toCharacterAssetUrl(character.portrait.cropped),
       },
       stickers: character.stickers?.map((sticker) => ({ ...sticker, src: toCharacterAssetUrl(sticker.src) })),
+      portraitCategories: character.portraitCategories?.map((category) => ({
+        ...category,
+        expressions: category.expressions.map((expression) => ({ ...expression, src: toCharacterAssetUrl(expression.src) })),
+      })),
     }));
   } catch {
     return [];

@@ -1,4 +1,5 @@
 import type { Character, CharacterSticker } from '@/lib/data/characters';
+import type { PortraitAsset } from '@/lib/characterPortraits';
 
 const REPOSITORY = 'flosnidor9/Trpg-Logs';
 const BRANCH = 'incoming';
@@ -80,7 +81,7 @@ async function commit(token: string, files: UploadFile[], message: string) {
   return update.status !== 422 && update.ok;
 }
 
-export async function uploadCharacter(token: string, character: Character, original: File, portrait: Blob, stickerFiles: File[] = []) {
+export async function uploadCharacter(token: string, character: Character, original: File, portrait: Blob, stickerFiles: File[] = [], portraitAssets: PortraitAsset[] = []) {
   const archive = await readArchive(token);
   if (archive.some((entry) => entry.id === character.id)) throw new Error('같은 캐릭터 ID가 이미 있습니다.');
   const originalExtension = original.name.includes('.') ? original.name.slice(original.name.lastIndexOf('.')).toLowerCase() : '.webp';
@@ -94,13 +95,16 @@ export async function uploadCharacter(token: string, character: Character, origi
   for (const { file, src } of stickerUploadFiles(stickerFiles, character.stickers ?? [])) {
     files.push({ path: `public${src}`, content: await blobBase64(file), encoding: 'base64' });
   }
+  for (const { file, src } of portraitAssets) {
+    files.push({ path: `public${src}`, content: await blobBase64(file), encoding: 'base64' });
+  }
   for (let attempt = 0; attempt < UPLOAD_RETRIES; attempt += 1) {
     if (await commit(token, files, `Add character: ${character.name}`)) return;
   }
   throw new Error('다른 업로드와 충돌했습니다. 잠시 후 다시 시도해 주세요.');
 }
 
-export async function updateCharacter(token: string, character: Character, stickerFiles: File[] = [], newStickers: CharacterSticker[] = [], portrait?: { original: File; cropped: Blob }) {
+export async function updateCharacter(token: string, character: Character, stickerFiles: File[] = [], newStickers: CharacterSticker[] = [], portrait?: { original: File; cropped: Blob }, portraitAssets: PortraitAsset[] = []) {
   const archive = await readArchive(token);
   if (!archive.some((entry) => entry.id === character.id)) throw new Error('수정할 캐릭터를 찾을 수 없습니다.');
   const nextArchive = {
@@ -108,6 +112,9 @@ export async function updateCharacter(token: string, character: Character, stick
   };
   const files: UploadFile[] = [{ path: ARCHIVE_PATH, content: JSON.stringify(nextArchive, null, 2), encoding: 'utf-8' }];
   for (const { file, src } of stickerUploadFiles(stickerFiles, newStickers)) {
+    files.push({ path: `public${src}`, content: await blobBase64(file), encoding: 'base64' });
+  }
+  for (const { file, src } of portraitAssets) {
     files.push({ path: `public${src}`, content: await blobBase64(file), encoding: 'base64' });
   }
   if (portrait) {

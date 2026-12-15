@@ -18,6 +18,8 @@ import { characterImagePaths, characterStickerPaths, uploadCharacter } from "@/l
 import { savePrivateCharacterLinks } from '@/lib/data/firebasePrivateCharacterLinks';
 import CharacterSessionSelector from '@/components/characters/CharacterSessionSelector';
 import StickerPreview from '@/components/characters/StickerPreview';
+import PortraitCategoriesEditor from './PortraitCategoriesEditor';
+import { createPortraitCategoryDrafts, preparePortraitCategories, type PortraitCategoryDraft } from '@/lib/characterPortraits';
 import { subscribeToPlaysOptions } from '@/lib/data/firebasePlays';
 import { isCocRule, isInsaneRule, isShinobigamiRule, parseCocofoliaCharacter } from '@/lib/cocofoliaCharacter';
 
@@ -326,7 +328,8 @@ function InsaneImportedValues({ value }: { value: InsaneCharacterData | undefine
 export default function CharacterUploadButton() {
   const { isAdmin } = useAuth();
   const [open, setOpen] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
+  const [portraitCategories, setPortraitCategories] = useState<PortraitCategoryDraft[]>(createPortraitCategoryDrafts);
+  const file = portraitCategories[0]?.expressions[0]?.file ?? null;
   const [crop, setCrop] = useState(DEFAULT_CROP);
   const [profile, setProfile] = useState<Profile>(EMPTY);
   const [rule, setRule] = useState('');
@@ -341,7 +344,6 @@ export default function CharacterUploadButton() {
   const [stickerFiles, setStickerFiles] = useState<File[]>([]);
   const [stickerSizes, setStickerSizes] = useState<number[]>([]);
   const [stickerPreviews, setStickerPreviews] = useState<string[]>([]);
-  const portraitInput = useRef<HTMLInputElement>(null);
   const stickerInput = useRef<HTMLInputElement>(null);
   const [sessionKeys, setSessionKeys] = useState<string[]>([]);
   const [token, setToken] = useState("");
@@ -350,7 +352,7 @@ export default function CharacterUploadButton() {
   const set = (key: keyof Profile) => (value: string) =>
     setProfile((current) => ({ ...current, [key]: value }));
   const resetForm = () => {
-    setFile(null);
+    setPortraitCategories(createPortraitCategoryDrafts());
     setCrop(DEFAULT_CROP);
     setProfile(EMPTY);
     setRule('');
@@ -366,7 +368,6 @@ export default function CharacterUploadButton() {
     setSessionKeys([]);
     setToken('');
     setStatus('');
-    if (portraitInput.current) portraitInput.current.value = '';
     if (stickerInput.current) stickerInput.current.value = '';
   };
   useEffect(() => subscribeToPlaysOptions((options) => setRules(options.rules)), []);
@@ -415,6 +416,8 @@ export default function CharacterUploadButton() {
           .replace(/^-|-$/g, "") || "character"
       }-${Date.now()}`;
       const now = new Date().toISOString();
+      const portraitPaths = characterImagePaths(id, file.name);
+      const portraits = preparePortraitCategories(id, portraitCategories, portraitPaths.original);
       const character: Character = {
         id,
         ...profile,
@@ -428,7 +431,8 @@ export default function CharacterUploadButton() {
         linkItems: links.filter((link) => link.name.trim() && link.url.trim()),
         stickers: characterStickerPaths(id, stickerFiles).map((sticker, index) => ({ ...sticker, size: stickerSizes[index] ?? DEFAULT_STICKER_SIZE })),
         links: {},
-        portrait: { ...characterImagePaths(id, file.name), crop },
+        portrait: { ...portraitPaths, crop },
+        portraitCategories: portraits.categories,
         sessionKeys,
         createdAt: now,
         updatedAt: now,
@@ -439,6 +443,7 @@ export default function CharacterUploadButton() {
         file,
         await cropPortrait(file, crop),
         stickerFiles,
+        portraits.assets,
       );
       await savePrivateCharacterLinks(id, privateLinks);
       setStatus("올리기가 완료됐습니다. 배포가 시작됩니다.");
@@ -484,38 +489,14 @@ export default function CharacterUploadButton() {
                   </button>
                 </header>
                 <div className="space-y-[1rem] px-[1.1rem] py-[1rem]">
-                  <div>
-                    <p className="pc-field-label">외형 원본</p>
-                    <div className="flex items-center gap-[0.6rem]">
-                      <label
-                        htmlFor="character-portrait-file"
-                        className="pc-primary-button cursor-pointer"
-                      >
-                        파일 선택
-                      </label>
-                      <span className="min-w-0 truncate text-[0.78rem] text-[var(--atr-muted)]">
-                        {file?.name ?? "선택된 파일 없음"}
-                      </span>
-                      <input
-                        ref={portraitInput}
-                        id="character-portrait-file"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="sr-only"
-                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                          setFile(event.target.files?.[0] ?? null);
-                          setCrop(DEFAULT_CROP);
-                        }}
-                      />
-                    </div>
-                  </div>
-                  {file && (
-                    <CropPreview
-                      file={file}
-                      crop={crop}
-                      onCropChange={setCrop}
-                    />
-                  )}
+                  <PortraitCategoriesEditor
+                    value={portraitCategories}
+                    onChange={(next) => {
+                      if ((next[0]?.expressions[0]?.file ?? null) !== file) setCrop(DEFAULT_CROP);
+                      setPortraitCategories(next);
+                    }}
+                    primaryPreview={file && <CropPreview file={file} crop={crop} onCropChange={setCrop} />}
+                  />
                   <section>
                     <label htmlFor="character-rule" className="pc-field-label">룰</label>
                     <select id="character-rule" value={rule} onChange={(event) => { setRule(event.target.value); setCoc(undefined); setShinobigami(undefined); setInsane(undefined); setStatus(''); }} className="pc-field mt-[0.35rem] max-w-[16rem] rounded-full py-[0.42rem]">

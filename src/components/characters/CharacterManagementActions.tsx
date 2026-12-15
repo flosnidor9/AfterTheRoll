@@ -3,6 +3,8 @@
 import { ChangeEvent, CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import StickerPreview from '@/components/characters/StickerPreview';
+import PortraitCategoriesEditor from './PortraitCategoriesEditor';
+import { createPortraitCategoryDrafts, preparePortraitCategories, type PortraitCategoryDraft } from '@/lib/characterPortraits';
 import PortraitCropPreview, { type PortraitCrop } from '@/components/characters/PortraitCropPreview';
 import type {
   Character,
@@ -252,9 +254,9 @@ export default function CharacterManagementActions({
   const [stickerSizes, setStickerSizes] = useState<number[]>([]);
   const [stickerPreviews, setStickerPreviews] = useState<string[]>([]);
   const stickerInput = useRef<HTMLInputElement>(null);
-  const [portraitFile, setPortraitFile] = useState<File | null>(null);
+  const [portraitCategories, setPortraitCategories] = useState<PortraitCategoryDraft[]>(createPortraitCategoryDrafts(character));
+  const portraitFile = portraitCategories[0]?.expressions[0]?.file ?? null;
   const [portraitCrop, setPortraitCrop] = useState<PortraitCrop>({ x: 0, y: 0, zoom: 1 });
-  const portraitInput = useRef<HTMLInputElement>(null);
   const [sessionKeys, setSessionKeys] = useState(character.sessionKeys);
   const [token, setToken] = useState("");
   const [status, setStatus] = useState("");
@@ -299,13 +301,12 @@ export default function CharacterManagementActions({
     setStickers(character.stickers ?? []);
     setStickerFiles([]);
     setStickerSizes([]);
-    setPortraitFile(null);
+    setPortraitCategories(createPortraitCategoryDrafts(character));
     setPortraitCrop({ x: 0, y: 0, zoom: 1 });
     setSessionKeys(character.sessionKeys);
     setToken("");
     setStatus("");
     if (stickerInput.current) stickerInput.current.value = "";
-    if (portraitInput.current) portraitInput.current.value = "";
   };
   const open = (nextMode: Exclude<Mode, null>) => {
     resetEditForm();
@@ -362,6 +363,8 @@ export default function CharacterManagementActions({
           size: stickerSizes[index] ?? DEFAULT_STICKER_SIZE,
         }),
       );
+      const nextPortrait = portraitFile ? { ...characterImagePaths(character.id, portraitFile.name), crop: portraitCrop } : character.portrait;
+      const portraits = preparePortraitCategories(character.id, portraitCategories, portraitFile ? nextPortrait.original : undefined);
       const nextCharacter: Character = {
         ...character,
         ...values,
@@ -376,7 +379,8 @@ export default function CharacterManagementActions({
           : undefined,
         linkItems: links.filter((link) => link.name.trim() && link.url.trim()),
         stickers: [...stickers, ...newStickers],
-        portrait: portraitFile ? { ...characterImagePaths(character.id, portraitFile.name), crop: portraitCrop } : character.portrait,
+        portrait: nextPortrait,
+        portraitCategories: portraits.categories,
         sessionKeys,
         updatedAt: new Date().toISOString(),
       };
@@ -386,6 +390,7 @@ export default function CharacterManagementActions({
         stickerFiles,
         newStickers,
         portraitFile ? { original: portraitFile, cropped: await cropPortrait(portraitFile, portraitCrop) } : undefined,
+        portraits.assets,
       );
       await savePrivateCharacterLinks(character.id, privateLinks);
       onUpdated(nextCharacter);
@@ -419,7 +424,7 @@ export default function CharacterManagementActions({
     <>
       <div
         className={placement === "inline"
-          ? "relative z-[5] mt-[1rem] flex flex-wrap gap-[0.5rem]"
+          ? "relative z-[5] flex flex-wrap gap-[0.5rem]"
           : "absolute bottom-[0.7rem] right-[0.75rem] z-[5] flex gap-[0.4rem] opacity-100 transition-opacity duration-200 sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100"}
         onClick={(event) => event.stopPropagation()}
       >
@@ -471,15 +476,14 @@ export default function CharacterManagementActions({
               <div className="space-y-[0.8rem] px-[1.1rem] py-[1rem]">
                 {mode === "edit" ? (
                   <>
-                    <section>
-                      <p className="pc-field-label">프로필 사진</p>
-                      <div className="mt-[0.35rem] flex flex-wrap items-center gap-[0.5rem]">
-                        <button type="button" className="pc-link" onClick={() => portraitInput.current?.click()}>사진 교체</button>
-                        <span className="afterroll-meta text-[0.68rem] text-[var(--atr-soft)]">{portraitFile ? portraitFile.name : '현재 사진 유지'}</span>
-                      </div>
-                      <input ref={portraitInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" className="sr-only" onChange={(event) => { setPortraitFile(event.target.files?.[0] ?? null); setPortraitCrop({ x: 0, y: 0, zoom: 1 }); }} />
-                      {portraitFile && <PortraitCropPreview file={portraitFile} crop={portraitCrop} onCropChange={setPortraitCrop} />}
-                    </section>
+                    <PortraitCategoriesEditor
+                      value={portraitCategories}
+                      onChange={(next) => {
+                        if ((next[0]?.expressions[0]?.file ?? null) !== portraitFile) setPortraitCrop({ x: 0, y: 0, zoom: 1 });
+                        setPortraitCategories(next);
+                      }}
+                      primaryPreview={portraitFile && <PortraitCropPreview file={portraitFile} crop={portraitCrop} onCropChange={setPortraitCrop} />}
+                    />
                     <RuleFields
                       characterId={character.id}
                       rule={rule}
