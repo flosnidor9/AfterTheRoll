@@ -469,7 +469,7 @@ export default function CharacterUploadButton() {
       {open &&
         createPortal(
           <AnimatePresence>
-            <div className="fixed inset-0 z-[100] overflow-y-auto bg-[rgba(76,51,61,0.34)] p-[0.7rem] backdrop-blur-[0.25rem]">
+            <motion.div layoutRoot layoutScroll className="fixed inset-0 z-[100] overflow-y-auto bg-[rgba(76,51,61,0.34)] p-[0.7rem] backdrop-blur-[0.25rem]">
               <motion.section
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -626,7 +626,7 @@ export default function CharacterUploadButton() {
                   </div>
                 </div>
               </motion.section>
-            </div>
+            </motion.div>
           </AnimatePresence>,
           document.body,
         )}

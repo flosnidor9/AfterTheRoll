@@ -5,6 +5,18 @@ export type PortraitCategoryDraft = Omit<CharacterPortraitCategory, 'expressions
   expressions: (CharacterPortraitCategory['expressions'][number] & { file?: File })[];
 };
 
+export function movePortraitItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
+  const target = index + direction;
+  if (index < 0 || index >= items.length || target < 0 || target >= items.length) return items;
+  const reordered = [...items];
+  [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  return reordered;
+}
+
+export function replacePortraitImage(category: PortraitCategoryDraft, expressionId: string, file: File): PortraitCategoryDraft {
+  return { ...category, expressions: category.expressions.map((expression) => expression.id === expressionId ? { ...expression, file } : expression) };
+}
+
 export function createDefaultPortraitCategory(src = ''): CharacterPortraitCategory {
   return { id: 'default', name: '기본', expressions: [{ id: 'default', name: '기본', src }] };
 }
@@ -47,8 +59,9 @@ export function preparePortraitCategories(characterId: string, drafts: PortraitC
         if (!expression.name.trim()) throw new Error('표정 이름을 입력해 주세요.');
         const primary = categoryIndex === 0 && expressionIndex === 0 && primarySrc;
         const extension = expression.file?.name.split('.').pop()?.toLowerCase() ?? 'webp';
+        const revision = expression.file && expression.src ? `-${crypto.randomUUID()}` : '';
         const src = primary || (expression.file
-          ? `/images/characters/${characterId}/portraits/${expression.id}.${extension}`
+          ? `/images/characters/${characterId}/portraits/${expression.id}${revision}.${extension}`
           : expression.src);
         if (!src) throw new Error('표정 이미지를 선택해 주세요.');
         if (expression.file && !primary) assets.push({ file: expression.file, src });

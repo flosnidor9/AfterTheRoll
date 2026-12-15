@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { addPortraitImages, removePortraitExpression, createDefaultPortraitCategory, createPortraitCategoryDrafts, getPortraitCategories, preparePortraitCategories } from '../src/lib/characterPortraits.ts';
+import { addPortraitImages, movePortraitItem, replacePortraitImage, removePortraitExpression, createDefaultPortraitCategory, createPortraitCategoryDrafts, getPortraitCategories, preparePortraitCategories } from '../src/lib/characterPortraits.ts';
 import { getCharacterPalette } from '../src/lib/characterPalette.ts';
 
 const character = {
@@ -15,6 +15,25 @@ const character = {
     { id: 'formal', name: 'Formal', expressions: [{ id: 'neutral', name: 'Neutral', src: '/formal.png' }] },
   ],
 };
+
+test('replacing and reordering stored images preserves other images and saves the new order', () => {
+  const drafts = createPortraitCategoryDrafts(character);
+  const file = new File(['replacement'], 'replacement.png', { type: 'image/png' });
+  const replaced = replacePortraitImage(drafts[1], 'sad', file);
+  assert.equal(drafts[1].expressions[1].file, undefined, 'the saved character is not mutated');
+  assert.equal(replaced.expressions[1].name, 'Sad');
+  const reordered = { ...replaced, expressions: movePortraitItem(replaced.expressions, 1, -1) };
+  const ordered = movePortraitItem([drafts[0], reordered, drafts[2]], 1, -1);
+  const saved = preparePortraitCategories('aria', ordered);
+  assert.deepEqual(saved.categories.map((category) => category.id), ['casual', 'default', 'formal']);
+  assert.deepEqual(saved.categories[0].expressions.map((expression) => expression.id), ['sad', 'smile']);
+  assert.equal(saved.assets[0].file, file);
+  assert.notEqual(saved.categories[0].expressions[0].src, '/sad.png');
+  assert.equal(saved.categories[0].expressions[1].src, '/smile.png');
+  assert.equal(saved.categories[1].expressions[0].src, '/original.png', 'moving the primary never discards its image');
+  assert.equal(movePortraitItem(ordered, 0, -1), ordered);
+  assert.equal(movePortraitItem(ordered, ordered.length - 1, 1), ordered);
+});
 
 test('legacy portraits remain available and empty categories cannot enter the viewer', () => {
   const categories = getPortraitCategories({ ...character, portraitCategories: undefined });

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { getCharacterPalette, characterWash } from '../src/lib/characterPalette.ts';
-import { addPortraitImages, removePortraitExpression, createPortraitCategoryDrafts } from '../src/lib/characterPortraits.ts';
+import { addPortraitImages, movePortraitItem, replacePortraitImage, removePortraitExpression, createPortraitCategoryDrafts } from '../src/lib/characterPortraits.ts';
 
 const rgb = (color) => color.match(/[\d.]+/g).slice(0, 3).map(Number);
 
@@ -26,6 +26,7 @@ test('dust and silhouette preserve the character hue at different depths', () =>
 
 function nodes(node) {
   if (!node || typeof node !== 'object') return [];
+  if (node.type === './PortraitReorderItem') return [node, ...nodes(node.props.children('drag-handle'))];
   return [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
 }
 
@@ -46,9 +47,9 @@ function componentHarness(filename, options = {}) {
         useState(initial) { const index = cursor++; if (!(index in states)) states[index] = index === 0 && filename === 'CharacterPortrait' ? { width: 1000, height: 1000 } : initial; return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }]; },
       };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' };
-      if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_, key) => `motion.${key}` }), AnimatePresence: 'presence', useInView: () => true };
+      if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_, key) => `motion.${key}` }), Reorder: { Group: 'reorder-group', Item: 'reorder-item' }, useDragControls: () => ({ start: (event) => options.dragStarts?.push(event) }), useReducedMotion: () => false, AnimatePresence: 'presence', useInView: () => true };
       if (name.endsWith('characterPalette')) return { getCharacterPalette, characterWash };
-      if (name.endsWith('characterPortraits')) return { addPortraitImages, removePortraitExpression };
+      if (name.endsWith('characterPortraits')) return { addPortraitImages, movePortraitItem, replacePortraitImage, removePortraitExpression };
       return { __esModule: true, default: name };
     },
   });
@@ -155,7 +156,7 @@ test('roster counts characters, expands only on arrow hover and supports a touch
   assert.equal(region(harness.render(props)), undefined, 'a touch selection closes the expanded grid');
 });
 
-test('category editor has one image input for both the default and additional expressions', () => {
+test('category editor adds multiple photos, replaces each photo, and moves photos', () => {
   const harness = componentHarness('PortraitCategoriesEditor');
   let value = createPortraitCategoryDrafts();
   const props = { value, onChange: (next) => { value = next; }, primaryPreview: null };
@@ -167,5 +168,40 @@ test('category editor has one image input for both the default and additional ex
   assert.equal(value[0].expressions[0].file, files[0]);
   assert.equal(value[0].expressions[1].file, files[1]);
   inputs = nodes(harness.render({ ...props, value })).filter((node) => node.type === 'input' && node.props.type === 'file');
-  assert.equal(inputs.length, 1, 'loading the first image must not introduce another file picker');
+  assert.equal(inputs.filter((node) => node.props.multiple).length, 1);
+  assert.equal(inputs.filter((node) => !node.props.multiple).length, 2, 'each photo can be replaced');
+  const replacement = new File(['new'], 'replacement.png');
+  const target = { files: [replacement], value: 'selected' };
+  inputs.find((node) => !node.props.multiple).props.onChange({ target });
+  assert.equal(value[0].expressions[0].file, replacement);
+  assert.equal(value[0].expressions[1].file, files[1]);
+  assert.equal(target.value, '', 'the same file can be selected again');
+  let tree = nodes(harness.render({ ...props, value }));
+  const photoGroup = tree.filter((node) => node.type === 'reorder-group')[1];
+  photoGroup.props.onReorder([...photoGroup.props.values].reverse());
+  assert.equal(value[0].expressions[0].file, files[1]);
+  assert.equal(value[0].expressions[1].file, replacement);
+  assert.equal(tree.some((node) => ['↑', '↓'].includes(node.props?.children)), false);
+  value = [...value, { id: 'casual', name: '평상복', expressions: [{ id: 'casual-photo', name: '기본', src: '/casual.png' }] }];
+  tree = nodes(harness.render({ ...props, value }));
+  tree.find((node) => node.type === 'reorder-group').props.onReorder(['casual', 'default']);
+  assert.equal(value[0].id, 'casual');
+  assert.equal(value[1].expressions[1].file, replacement);
+});
+
+test('drag handle starts pointer dragging, isolates nested drags, and supports keyboard ordering', () => {
+  const dragStarts = [];
+  const moves = [];
+  const harness = componentHarness('PortraitReorderItem', { dragStarts });
+  const tree = harness.render({ id: 'photo', label: '사진', onMove: (direction) => moves.push(direction), children: (handle) => handle });
+  assert.equal(tree.props.dragListener, false, 'inputs and photo replacement do not start a drag');
+  const handle = nodes(tree).find((node) => node.type === 'button');
+  assert.ok(handle.props.className.includes('touch-none'));
+  let stopped = false;
+  const event = { pointerType: 'touch', stopPropagation() { stopped = true; } };
+  handle.props.onPointerDown(event);
+  assert.equal(stopped, true, 'dragging a photo cannot start dragging its category');
+  assert.equal(dragStarts[0], event);
+  for (const key of ['ArrowUp', 'ArrowDown']) handle.props.onKeyDown({ key, preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(moves, [-1, 1]);
 });

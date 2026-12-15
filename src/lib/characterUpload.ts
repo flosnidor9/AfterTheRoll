@@ -140,9 +140,10 @@ export async function deleteCharacter(token: string, character: Character) {
   throw new Error('다른 수정과 충돌했습니다. 잠시 후 다시 시도해 주세요.');
 }
 
-export function characterImagePaths(id: string, originalName: string) {
+export function characterImagePaths(id: string, originalName: string, revision?: string) {
   const extension = originalName.includes('.') ? originalName.slice(originalName.lastIndexOf('.')).toLowerCase() : '.webp';
-  return { original: `/images/characters/${id}/original${extension}`, cropped: `/images/characters/${id}/portrait.webp` };
+  const suffix = revision ? `-${revision}` : '';
+  return { original: `/images/characters/${id}/original${suffix}${extension}`, cropped: `/images/characters/${id}/portrait${suffix}.webp` };
 }
 
 export function characterStickerPaths(id: string, files: File[]) {

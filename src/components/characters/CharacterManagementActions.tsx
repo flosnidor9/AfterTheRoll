@@ -2,6 +2,7 @@
 
 import { ChangeEvent, CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { motion } from 'framer-motion';
 import StickerPreview from '@/components/characters/StickerPreview';
 import PortraitCategoriesEditor from './PortraitCategoriesEditor';
 import { createPortraitCategoryDrafts, preparePortraitCategories, type PortraitCategoryDraft } from '@/lib/characterPortraits';
@@ -363,8 +364,19 @@ export default function CharacterManagementActions({
           size: stickerSizes[index] ?? DEFAULT_STICKER_SIZE,
         }),
       );
-      const nextPortrait = portraitFile ? { ...characterImagePaths(character.id, portraitFile.name), crop: portraitCrop } : character.portrait;
-      const portraits = preparePortraitCategories(character.id, portraitCategories, portraitFile ? nextPortrait.original : undefined);
+      const primary = portraitCategories[0]?.expressions[0];
+      let primaryFile = portraitFile;
+      // Reordering an existing image also updates the roster thumbnail. Keep
+      // older originals intact: another expression may still reference them.
+      if (!primaryFile && primary?.src && primary.src !== character.portrait.original) {
+        const response = await fetch(primary.src);
+        if (!response.ok) throw new Error('대표 사진을 불러오지 못했습니다. 다시 시도해 주세요.');
+        const blob = await response.blob();
+        const name = primary.src.split(/[?#]/)[0].split('/').pop() || 'portrait.webp';
+        primaryFile = new File([blob], name, { type: blob.type });
+      }
+      const nextPortrait = primaryFile ? { ...characterImagePaths(character.id, primaryFile.name, crypto.randomUUID()), crop: portraitCrop } : character.portrait;
+      const portraits = preparePortraitCategories(character.id, portraitCategories, primaryFile ? nextPortrait.original : undefined);
       const nextCharacter: Character = {
         ...character,
         ...values,
@@ -389,7 +401,7 @@ export default function CharacterManagementActions({
         nextCharacter,
         stickerFiles,
         newStickers,
-        portraitFile ? { original: portraitFile, cropped: await cropPortrait(portraitFile, portraitCrop) } : undefined,
+        primaryFile ? { original: primaryFile, cropped: await cropPortrait(primaryFile, portraitCrop) } : undefined,
         portraits.assets,
       );
       await savePrivateCharacterLinks(character.id, privateLinks);
@@ -453,11 +465,11 @@ export default function CharacterManagementActions({
       </div>
       {mode &&
         createPortal(
-          <div
+          <motion.div layoutRoot
             className="fixed inset-0 z-[110] flex items-center justify-center bg-[rgba(76,51,61,0.38)] p-[0.7rem] backdrop-blur-[0.25rem]"
             onClick={close}
           >
-            <section
+            <motion.section layoutScroll
               className="pc-composer max-h-[90vh] w-full max-w-[38rem] overflow-y-auto"
               onClick={(event) => event.stopPropagation()}
             >
@@ -973,8 +985,8 @@ export default function CharacterManagementActions({
                   </button>
                 </div>
               </div>
-            </section>
-          </div>,
+            </motion.section>
+          </motion.div>,
           document.body,
         )}
     </>
