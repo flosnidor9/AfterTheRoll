@@ -46,7 +46,17 @@ export default function CharacterShowcase({ characters, sessionLogLinks = [] }: 
   }, [characters]);
   useEffect(() => subscribeToPlays(setPlays), []);
 
-  const sortedCharacters = useMemo(() => [...characterList].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [characterList]);
+  const sortedCharacters = useMemo(() => {
+    const sessionDates = new Map(plays.map((play) => [play.id, play.endDate || play.startDate]));
+    const latestDates = new Map(characterList.map((character) => [
+      character.id,
+      character.sessionKeys.reduce((latest, key) => {
+        const date = sessionDates.get(key) ?? '';
+        return date > latest ? date : latest;
+      }, ''),
+    ]));
+    return [...characterList].sort((a, b) => (latestDates.get(b.id) ?? '').localeCompare(latestDates.get(a.id) ?? ''));
+  }, [characterList, plays]);
   const active = activeId === null ? undefined : sortedCharacters.find((character) => character.id === activeId) ?? sortedCharacters[0];
   const characterColor = active?.color ?? active?.insane?.color;
   const palette = getCharacterPalette(characterColor);
