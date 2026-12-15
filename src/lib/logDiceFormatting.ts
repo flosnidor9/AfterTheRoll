@@ -89,12 +89,43 @@ export function parseCocofoliaRoll(text: string): DiceRollSummary | null {
   };
 }
 
+// Rollscene keeps Roll20's nested blocks but drops the sheet class names.
+// Identify checks by their target row and preserve the original dice tooltips.
+function formatReplayCheck(card: Element) {
+  for (const label of card.querySelectorAll('div, span')) {
+    if (label.children.length || label.textContent?.trim() !== '목표치') continue;
+    const target = label.parentElement;
+    const details = target?.parentElement;
+    const numbers = details?.previousElementSibling;
+    const check = details?.parentElement;
+    if (!target || !details || !numbers || !check || check.children.length !== 2 || details.children.length !== 3 ||
+        !target.querySelector('.chat-roll') || numbers.children.length !== 2) continue;
+    const [sum, dice] = numbers.children;
+    const [skill, outcome] = details.children;
+    const result = outcome.textContent?.trim() ?? '';
+    if (!sum.querySelector('.chat-roll') || dice.querySelectorAll('.chat-roll').length !== 2 ||
+        !INSANE_OUTCOME.test(result)) continue;
+
+    check.classList.add('replay-check');
+    skill.classList.add('replay-skill');
+    outcome.classList.add('replay-outcome', /실패|펌블|失敗|ファンブル/.test(result) ? 'is-failure' : 'is-success');
+    target.classList.add('replay-target');
+    dice.classList.add('replay-dice');
+    sum.classList.add('replay-sum');
+    // Keep modifiers next to the recorded sum and retain any ability text.
+    check.replaceChildren(skill, outcome, dice, sum, target);
+    return;
+  }
+}
+
 /** Format recognized rolls after source adapters, for every reader format. */
 export function formatLogDiceHtml(html: string): string {
-  if (!/\b(?:SG|2D6|CC)/i.test(html)) return html;
+  if (!/\b(?:SG|2D6|CC|chat-roll-template)/i.test(html)) return html;
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  let changed = false;
-  const preserved = 'table, img, video, audio, pre, code';
+  const cards = doc.querySelectorAll('.chat-roll-template');
+  cards.forEach(formatReplayCheck);
+  let changed = Boolean(doc.querySelector('.replay-check'));
+  const preserved = 'table, img, video, audio, pre, code, .chat-roll-template';
   const visit = (element: Element) => {
     if (element.matches(preserved)) return;
     const roll = element.querySelector(preserved) ? null : parseCocofoliaRoll(element.textContent ?? '');

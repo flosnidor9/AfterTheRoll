@@ -40,6 +40,19 @@ test('all log formats summarize text rolls while retaining rich media and tables
         throw Error(name + ': ' + output);
       }
     }
+    const card = document.createElement('div');
+    card.innerHTML = formatLogDiceHtml(
+      '<div class="chat-roll-template"><div><div>' +
+      '<div><span class="chat-roll">9</span><span>-5</span></div>' +
+      '<div><span class="chat-roll" title="first">4</span><span class="chat-roll">5</span></div></div>' +
+      '<div><div>특기</div><div>실패</div><div><span>목표치</span><span class="chat-roll">5</span></div></div>' +
+      '</div><div>설명</div></div>'
+    );
+    if (card.querySelectorAll('.replay-dice .chat-roll').length !== 2 ||
+        card.querySelector('.replay-dice span').title !== 'first' ||
+        card.querySelector('.replay-sum').textContent !== '9-5' ||
+        card.querySelector('.replay-outcome.is-failure').textContent !== '실패' ||
+        !card.textContent.endsWith('설명')) throw Error(card.innerHTML);
     document.body.textContent = 'PASS: all log dice formatting checks';`;
   const file = path.join(dir, 'check.html');
   fs.writeFileSync(file, `<!doctype html><body><script>${script}</script>`);

@@ -304,7 +304,8 @@
 
 /* Imported CoC tables share one quiet card style in both reader and playback.
    Keep the original rows (including bonus/penalty results) and roll tooltips. */
-.trpg-log-format [class*='sheet-rolltemplate-coc'] {
+.trpg-log-format [class*='sheet-rolltemplate-coc'],
+.trpg-log-format .chat-roll-template {
   --roll-ink: #4d4943;
   --roll-muted: #787168;
   --roll-line: rgba(123, 111, 95, 0.2);
@@ -416,7 +417,8 @@
 }
 
 /* Match the cinematic dialogue surface without changing the paper reader. */
-.trpg-cinematic-dialogue [class*='sheet-rolltemplate-coc'] {
+.trpg-cinematic-dialogue [class*='sheet-rolltemplate-coc'],
+.trpg-cinematic-dialogue .chat-roll-template {
   --roll-ink: #e4e0da;
   --roll-muted: #b3ada5;
   --roll-line: rgba(228, 224, 218, 0.14);
@@ -450,4 +452,92 @@
 .trpg-cinematic-dialogue .inlinerollresult.fullfail {
   background: #412f32 !important;
   color: #e1b6b4 !important;
+}
+
+/* Rollscene exports inline sheet colors and indentation without the layout. */
+.trpg-log-format .chat-roll-template {
+  padding: 0.85rem 1rem;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.trpg-log-format .chat-roll-template * {
+  color: inherit !important;
+  background-color: transparent !important;
+  text-align: inherit !important;
+  white-space: normal !important;
+}
+
+.trpg-log-format .chat-roll-template > div {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--roll-muted) !important;
+}
+
+.trpg-log-format .chat-roll-template strong {
+  margin-inline-start: 0.4rem;
+  color: var(--roll-ink) !important;
+}
+
+.trpg-log-format .replay-check {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.65rem 0.45rem;
+  color: var(--roll-ink) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.trpg-log-format .replay-skill {
+  grid-column: span 2;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.trpg-log-format .replay-check .replay-outcome {
+  justify-self: end;
+  border-radius: 2rem;
+  padding: 0.15rem 0.65rem;
+  font-weight: 600;
+  background-color: var(--roll-success-bg) !important;
+  color: var(--roll-success-ink) !important;
+}
+
+.trpg-log-format .replay-check .replay-outcome.is-failure {
+  background-color: var(--roll-failure-bg) !important;
+  color: var(--roll-failure-ink) !important;
+}
+
+.trpg-log-format :is(.replay-dice, .replay-sum, .replay-target) {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.trpg-log-format .replay-dice .chat-roll {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--roll-line);
+  border-radius: 0.45rem;
+  background-color: var(--roll-dice) !important;
+  font-weight: 600;
+}
+
+.trpg-log-format .replay-sum {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.trpg-log-format .replay-sum::before {
+  content: '→';
+  color: var(--roll-muted);
+  font-size: var(--text-sm);
+}
+
+.trpg-log-format .replay-check .replay-target {
+  justify-content: end;
+  color: var(--roll-muted) !important;
 }

@@ -49,7 +49,7 @@ export default function CinematicDialogue({ html, reveal, playbackSpeed, preserv
     while (walker.nextNode()) {
       const node = walker.currentNode;
       // A dice result is one visual unit: show the complete table/card immediately.
-      if (node.parentElement?.closest('table, [class*="sheet-rolltemplate-"]')) continue;
+      if (node.parentElement?.closest('table, .chat-roll-template, [class*="sheet-rolltemplate-"]')) continue;
       const characters = Array.from(node.textContent ?? '');
       for (const character of characters) {
         revealTimes.push(nextRevealAt);
