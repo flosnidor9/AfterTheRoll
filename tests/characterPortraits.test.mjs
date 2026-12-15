@@ -163,25 +163,31 @@ test('icon actions cycle categories and expressions, reset expression, and open 
   const harness = showcaseHarness([character]);
   const button = (title) => nodes(harness.render()).find((node) => node.props?.title === title);
   const src = () => nodes(harness.render()).find((node) => node.props?.src && node.props?.character)?.props.src;
+  const printSrc = () => nodes(harness.render()).find((node) => node.type === './CharacterPrintBackdrop').props.src;
   const categoryTitle = '\uCE74\uD14C\uACE0\uB9AC \uBC14\uAFB8\uAE30';
   const expressionTitle = '\uD45C\uC815 \uBC14\uAFB8\uAE30';
   assert.equal(src(), '/original.png');
+  assert.equal(printSrc(), '/original.png');
   assert.equal(button(expressionTitle).props.disabled, true);
   button(categoryTitle).props.onClick();
   assert.equal(src(), '/smile.png');
+  assert.equal(printSrc(), '/smile.png');
   button(expressionTitle).props.onClick();
   assert.equal(src(), '/sad.png');
+  assert.equal(printSrc(), '/smile.png', 'expression changes retain the category default for dithering');
   button(expressionTitle).props.onClick();
   assert.equal(src(), '/smile.png');
   button(expressionTitle).props.onClick();
   button(categoryTitle).props.onClick();
   assert.equal(src(), '/formal.png');
+  assert.equal(printSrc(), '/formal.png');
   assert.equal(button(expressionTitle).props.disabled, true);
   const zoom = nodes(harness.render()).find((node) => node.props?.className?.includes('cursor-zoom-in'));
   zoom.props.onClick();
   assert.ok(nodes(harness.render()).some((node) => node.props?.src === '/formal.png' && node.props?.sizes === '85vw'));
   button(categoryTitle).props.onClick();
   assert.equal(src(), '/original.png');
+  assert.equal(printSrc(), '/original.png');
 });
 
 test('selecting a character updates the portrait, visible profile and background together', () => {
@@ -193,6 +199,7 @@ test('selecting a character updates the portrait, visible profile and background
   select(second.id);
   const tree = nodes(harness.render());
   assert.equal(tree.find((node) => node.type === './CharacterPortrait').props.src, '/second.png');
+  assert.equal(tree.find((node) => node.type === './CharacterPrintBackdrop').props.src, '/second.png');
   assert.equal(tree.find((node) => node.type === './CharacterInformation').props.character.id, second.id);
   assert.equal(tree.find((node) => node.type === './CharacterSelectionBackdrop').props.characterId, second.id);
   assert.equal(tree.find((node) => node.type === './CharacterSelectionBackdrop').props.color, second.color);

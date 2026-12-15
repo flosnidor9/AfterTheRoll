@@ -69,6 +69,7 @@ export default function CharacterShowcase({ characters, sessionLogLinks = [] }: 
   const category = categories[selection.category] ?? categories[0];
   const expression = category?.expressions[selection.expression] ?? category?.expressions[0];
   const portraitSrc = expression?.src ?? active?.portrait.original ?? '';
+  const printSrc = category?.expressions[0]?.src ?? active?.portrait.cropped ?? '';
   const resetPortraitTilt = () => { pointerX.set(0); pointerY.set(0); };
   const selectCharacter = (id: string) => {
     setActiveId(id);
@@ -100,7 +101,7 @@ export default function CharacterShowcase({ characters, sessionLogLinks = [] }: 
         <div className="relative z-[3] pt-[1rem] @3xl/character:hidden">{heading}</div>
         <div className="relative order-1 h-[clamp(15rem,38vh,24rem)] w-full @3xl/character:absolute @3xl/character:bottom-0 @3xl/character:right-[4%] @3xl/character:top-[3rem] @3xl/character:left-[34%] @3xl/character:h-auto @3xl/character:min-h-0 @3xl/character:w-auto">
           <AnimatePresence initial={false}>
-            <CharacterPrintBackdrop key={`${active.id}-${active.portrait.cropped}`} src={active.portrait.cropped} color={characterColor} reducedMotion={reducedMotion} />
+            <CharacterPrintBackdrop key={`${active.id}-${printSrc}`} src={printSrc} color={characterColor} reducedMotion={reducedMotion} />
           </AnimatePresence>
           <div className="relative size-full" style={{ perspective: '80rem' }}>
             <AnimatePresence initial={false}>
