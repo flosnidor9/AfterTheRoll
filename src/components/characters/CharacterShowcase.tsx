@@ -63,7 +63,8 @@ export default function CharacterShowcase({ characters, sessionLogLinks = [] }: 
   const palette = getCharacterPalette(characterColor);
   const shinobigamiMark = active ? getShinobigamiMark(active.shinobigami?.subfaction) ?? getShinobigamiMark(active.shinobigami?.faction) : undefined;
   const playById = new Map(plays.map((play) => [play.id, play]));
-  const sessions = active?.sessionKeys.flatMap((key) => { const play = playById.get(key); return play ? [play] : []; }) ?? [];
+  const sessions = (active?.sessionKeys.flatMap((key) => { const play = playById.get(key); return play ? [play] : []; }) ?? [])
+    .sort((a, b) => (b.endDate || b.startDate).localeCompare(a.endDate || a.startDate));
   const categories = active ? getPortraitCategories(active) : [];
   const selection = portraitSelection.characterId === active?.id ? portraitSelection : { category: 0, expression: 0 };
   const category = categories[selection.category] ?? categories[0];

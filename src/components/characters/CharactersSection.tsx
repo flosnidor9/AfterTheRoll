@@ -231,7 +231,7 @@ export default function CharactersSection({ characters, sessionLogLinks = [] }: 
     return new Map(characterList.map((character) => [character.id, character.sessionKeys.flatMap((sessionKey) => {
       const session = byId.get(sessionKey);
       return session ? [session] : [];
-    })]));
+    }).sort((a, b) => latestSessionDate(b).localeCompare(latestSessionDate(a)))]));
   }, [characterList, plays]);
   const ruleOptions = useMemo(() => Array.from(new Set(
     characterList.map((character) => character.rule?.trim()).filter((rule): rule is string => Boolean(rule)),
