@@ -16,7 +16,7 @@ export type CharacterStat = { label: string; value: string };
 export type CharacterPortraitCategory = {
   id: string;
   name: string;
-  expressions: { id: string; name: string; src: string }[];
+  expressions: { id: string; name: string; src: string; thumbnail?: string }[];
 };
 
 export type CocCharacterData = {
@@ -104,7 +104,7 @@ export function getCharacters(): Character[] {
       stickers: character.stickers?.map((sticker) => ({ ...sticker, src: toCharacterAssetUrl(sticker.src) })),
       portraitCategories: character.portraitCategories?.map((category) => ({
         ...category,
-        expressions: category.expressions.map((expression) => ({ ...expression, src: toCharacterAssetUrl(expression.src) })),
+        expressions: category.expressions.map((expression) => ({ ...expression, src: toCharacterAssetUrl(expression.src), ...(expression.thumbnail ? { thumbnail: toCharacterAssetUrl(expression.thumbnail) } : {}) })),
       })),
     }));
   } catch {

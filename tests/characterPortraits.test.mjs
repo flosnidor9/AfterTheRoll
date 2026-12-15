@@ -94,7 +94,7 @@ test('a single stored category is the default without a phantom original option'
   const tree = nodes(harness.render());
   assert.equal(tree.find((node) => node.type === './CharacterPortrait').props.src, '/smile.png');
   assert.equal(tree.find((node) => node.props?.title === '카테고리 바꾸기').props.disabled, true);
-  assert.equal(tree.find((node) => node.props?.title === '표정 바꾸기').props.disabled, false);
+  assert.equal(tree.find((node) => node.type === './CharacterExpressionPicker').props.categories.length, 1);
 });
 
 test('one multiple-file input fills the default image and adds further expressions', () => {
@@ -159,29 +159,29 @@ function nodes(node) {
   return [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
 }
 
-test('icon actions cycle categories and expressions, reset expression, and open the displayed original', () => {
+test('category cycling and direct expression selection update the displayed original', () => {
   const harness = showcaseHarness([character]);
   const button = (title) => nodes(harness.render()).find((node) => node.props?.title === title);
   const src = () => nodes(harness.render()).find((node) => node.props?.src && node.props?.character)?.props.src;
   const printSrc = () => nodes(harness.render()).find((node) => node.type === './CharacterPrintBackdrop').props.src;
   const categoryTitle = '\uCE74\uD14C\uACE0\uB9AC \uBC14\uAFB8\uAE30';
-  const expressionTitle = '\uD45C\uC815 \uBC14\uAFB8\uAE30';
+  const picker = () => nodes(harness.render()).find((node) => node.type === './CharacterExpressionPicker');
   assert.equal(src(), '/original.png');
   assert.equal(printSrc(), '/original.png');
-  assert.equal(button(expressionTitle).props.disabled, true);
+  assert.equal(picker().props.expressionIndex, 0);
   button(categoryTitle).props.onClick();
   assert.equal(src(), '/smile.png');
   assert.equal(printSrc(), '/smile.png');
-  button(expressionTitle).props.onClick();
+  picker().props.onSelect(1, 1);
   assert.equal(src(), '/sad.png');
   assert.equal(printSrc(), '/smile.png', 'expression changes retain the category default for dithering');
-  button(expressionTitle).props.onClick();
+  picker().props.onSelect(1, 0);
   assert.equal(src(), '/smile.png');
-  button(expressionTitle).props.onClick();
+  picker().props.onSelect(1, 1);
   button(categoryTitle).props.onClick();
   assert.equal(src(), '/formal.png');
   assert.equal(printSrc(), '/formal.png');
-  assert.equal(button(expressionTitle).props.disabled, true);
+  assert.equal(picker().props.expressionIndex, 0);
   const zoom = nodes(harness.render()).find((node) => node.props?.className?.includes('cursor-zoom-in'));
   zoom.props.onClick();
   assert.ok(nodes(harness.render()).some((node) => node.props?.src === '/formal.png' && node.props?.sizes === '85vw'));

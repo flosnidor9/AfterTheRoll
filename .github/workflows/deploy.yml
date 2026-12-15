@@ -53,6 +53,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --fund=false
 
+      - name: Migrate character expression thumbnails
+        run: node scripts/migrate-character-thumbnails.mjs src/content/characters.json public
+
       - name: Build
         run: npm run build
         env:

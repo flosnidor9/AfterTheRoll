@@ -23,7 +23,10 @@ export function createDefaultPortraitCategory(src = ''): CharacterPortraitCatego
 
 export function getPortraitCategories(character: Character): CharacterPortraitCategory[] {
   const categories = (character.portraitCategories ?? []).filter((category) => category.expressions.length > 0);
-  return categories.length ? categories : [createDefaultPortraitCategory(character.portrait.original)];
+  if (categories.length) return categories;
+  const fallback = createDefaultPortraitCategory(character.portrait.original);
+  fallback.expressions[0].thumbnail = character.portrait.cropped;
+  return [fallback];
 }
 
 export function createPortraitCategoryDrafts(character?: Character): PortraitCategoryDraft[] {
@@ -65,7 +68,7 @@ export function preparePortraitCategories(characterId: string, drafts: PortraitC
           : expression.src);
         if (!src) throw new Error('표정 이미지를 선택해 주세요.');
         if (expression.file && !primary) assets.push({ file: expression.file, src });
-        return { id: expression.id, name: expression.name.trim(), src };
+        return { id: expression.id, name: expression.name.trim(), src, ...(!expression.file && expression.thumbnail && (!primary || primary === expression.src) ? { thumbnail: expression.thumbnail } : {}) };
       }),
     };
   });

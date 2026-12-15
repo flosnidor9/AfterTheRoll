@@ -20,6 +20,7 @@ import CharacterSessionSelector from '@/components/characters/CharacterSessionSe
 import StickerPreview from '@/components/characters/StickerPreview';
 import PortraitCategoriesEditor from './PortraitCategoriesEditor';
 import { createPortraitCategoryDrafts, preparePortraitCategories, type PortraitCategoryDraft } from '@/lib/characterPortraits';
+import { preparePortraitThumbnails } from '@/lib/portraitThumbnails';
 import { subscribeToPlaysOptions } from '@/lib/data/firebasePlays';
 import { isCocRule, isInsaneRule, isShinobigamiRule, parseCocofoliaCharacter } from '@/lib/cocofoliaCharacter';
 
@@ -417,7 +418,7 @@ export default function CharacterUploadButton() {
       }-${Date.now()}`;
       const now = new Date().toISOString();
       const portraitPaths = characterImagePaths(id, file.name);
-      const portraits = preparePortraitCategories(id, portraitCategories, portraitPaths.original);
+      const portraits = await preparePortraitThumbnails(id, preparePortraitCategories(id, portraitCategories, portraitPaths.original), portraitCategories, crop, { primaryFile: file });
       const character: Character = {
         id,
         ...profile,

@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import StickerPreview from '@/components/characters/StickerPreview';
 import PortraitCategoriesEditor from './PortraitCategoriesEditor';
 import { createPortraitCategoryDrafts, preparePortraitCategories, type PortraitCategoryDraft } from '@/lib/characterPortraits';
+import { preparePortraitThumbnails } from '@/lib/portraitThumbnails';
 import PortraitCropPreview, { type PortraitCrop } from '@/components/characters/PortraitCropPreview';
 import type {
   Character,
@@ -376,7 +377,7 @@ export default function CharacterManagementActions({
         primaryFile = new File([blob], name, { type: blob.type });
       }
       const nextPortrait = primaryFile ? { ...characterImagePaths(character.id, primaryFile.name, crypto.randomUUID()), crop: portraitCrop } : character.portrait;
-      const portraits = preparePortraitCategories(character.id, portraitCategories, primaryFile ? nextPortrait.original : undefined);
+      const portraits = await preparePortraitThumbnails(character.id, preparePortraitCategories(character.id, portraitCategories, primaryFile ? nextPortrait.original : undefined), portraitCategories, nextPortrait.crop, { primaryFile, regenerate: Boolean(primaryFile) });
       const nextCharacter: Character = {
         ...character,
         ...values,

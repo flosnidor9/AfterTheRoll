@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeftIcon, ChevronRightIcon, ChevronUpDownIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import Image from '@/components/ArchiveImage';
 import type { Character } from '@/lib/data/characters';
+import { getPortraitCategories } from '@/lib/characterPortraits';
 
 const ROSTER_SPRING = { type: 'spring', stiffness: 220, damping: 26 } as const;
 const PANEL_DURATION = 0.22;
@@ -19,7 +20,7 @@ function RosterCharacter({ character, selected, expanded, reducedMotion, onSelec
     className="group relative block w-full text-left focus-visible:!outline-none" aria-label={`${character.name} 선택`} aria-pressed={selected}>
     <span className="relative block aspect-square w-full">
       <span className={`absolute inset-0 -skew-x-[12deg] overflow-hidden border-2 bg-[#d9cfd2] group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[var(--atr-accent)] ${selected ? 'border-[var(--atr-accent)]' : 'border-white/80'}`}>
-        <span className="absolute -inset-[15%] skew-x-[12deg]"><Image src={character.portrait.cropped} alt="" fill sizes="4.25rem" className="object-cover" /></span>
+        <span className="absolute -inset-[15%] skew-x-[12deg]"><Image src={getPortraitCategories(character)[0].expressions[0].thumbnail ?? character.portrait.cropped} alt="" fill sizes="4.25rem" className="object-cover" /></span>
       </span>
     </span>
     <span className={`mt-[0.5rem] block text-center text-xs leading-snug ${expanded ? 'break-words' : 'truncate'} ${selected ? 'font-semibold text-[var(--atr-text)]' : 'text-[var(--atr-muted)]'}`}>{character.name}</span>

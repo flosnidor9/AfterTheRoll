@@ -3,7 +3,7 @@
 import Image from '@/components/ArchiveImage';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
-import { ArrowPathIcon, FaceSmileIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import type { Character } from '@/lib/data/characters';
 import type { SessionLogLink } from './CharactersSection';
 import { subscribeToPlays, type PlayEntry } from '@/lib/data/firebasePlays';
@@ -14,6 +14,7 @@ import CharacterUploadButton from './CharacterUploadButton';
 import CharacterManagementActions from './CharacterManagementActions';
 import CharacterRoster from './CharacterRoster';
 import CharacterPortrait from './CharacterPortrait';
+import CharacterExpressionPicker from './CharacterExpressionPicker';
 import CharacterPrintBackdrop from './CharacterPrintBackdrop';
 import CharacterInformation from './CharacterInformation';
 import CharacterSelectionBackdrop, { characterWash } from './CharacterSelectionBackdrop';
@@ -117,10 +118,10 @@ export default function CharacterShowcase({ characters, sessionLogLinks = [] }: 
               </motion.div>
             </AnimatePresence>
           </div>
-          <div className="pointer-events-none absolute bottom-[1.25rem] right-[0.5rem] z-[2] max-w-full @3xl/character:bottom-[8%] @3xl/character:right-[8%]">
+          <div className="pointer-events-none absolute bottom-[1.25rem] right-[0.5rem] z-[5] max-w-full @3xl/character:bottom-[8%] @3xl/character:right-[8%]">
             <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-[0.25rem]">
               <button type="button" className={VARIANT_BUTTON_CLASS} disabled={categories.length < 2} title="카테고리 바꾸기" aria-label={`카테고리 바꾸기 · 현재 ${category?.name}`} onClick={() => setPortraitSelection({ characterId: active.id, category: (categories.indexOf(category) + 1) % categories.length, expression: 0 })}><ArrowPathIcon className="size-[1.5rem]" strokeWidth={2.5} aria-hidden="true" /></button>
-              <button type="button" className={VARIANT_BUTTON_CLASS} disabled={!category || category.expressions.length < 2} title="표정 바꾸기" aria-label={`표정 바꾸기 · 현재 ${expression?.name}`} onClick={() => setPortraitSelection({ characterId: active.id, category: categories.indexOf(category), expression: (category.expressions.indexOf(expression) + 1) % category.expressions.length })}><FaceSmileIcon className="size-[1.5rem]" strokeWidth={2.5} aria-hidden="true" /></button>
+              <CharacterExpressionPicker key={active.id} character={active} categories={categories} categoryIndex={categories.indexOf(category)} expressionIndex={category.expressions.indexOf(expression)} reducedMotion={reducedMotion} onSelect={(category, expression) => setPortraitSelection({ characterId: active.id, category, expression })} />
               <p className="w-full pr-[0.5rem] text-right text-xs text-[var(--atr-muted)]" role="status" aria-live="polite">{category?.name} <span className="mx-[0.25rem] opacity-40">/</span> {expression?.name}</p>
               {active.copyright?.name && <p className="w-full pr-[0.5rem] text-right text-xs text-[var(--atr-soft)]">© {active.copyright.url ? <a href={active.copyright.url} target="_blank" rel="noreferrer" className="underline underline-offset-[0.2rem]">{active.copyright.name}</a> : active.copyright.name}</p>}
             </div>

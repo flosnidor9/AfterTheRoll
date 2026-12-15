@@ -189,6 +189,42 @@ test('category editor adds multiple photos, replaces each photo, and moves photo
   assert.equal(value[1].expressions[1].file, replacement);
 });
 
+test('expression picker lists every category with the saved square crop and supports hover, tap, selection and Escape', () => {
+  const harness = componentHarness('CharacterExpressionPicker');
+  const categories = [
+    { id: 'default', name: '기본', expressions: [{ id: 'neutral', name: '무표정', src: '/neutral.png', thumbnail: '/neutral-thumb.webp' }, { id: 'smile', name: '웃음', src: '/smile.png' }] },
+    { id: 'casual', name: '평상복', expressions: [{ id: 'sad', name: '슬픔', src: '/sad.png' }] },
+  ];
+  const selections = [];
+  const props = { character: { name: 'Aria', portrait: { crop: { x: -0.4, y: -0.8, zoom: 2 } } }, categories, categoryIndex: 0, expressionIndex: 1, reducedMotion: true, onSelect: (...value) => selections.push(value) };
+  const panel = (tree) => nodes(tree).find((node) => node.props?.id === 'test-character-grid');
+  let tree = harness.render(props);
+  tree.props.onPointerEnter({ pointerType: 'touch' });
+  assert.equal(panel(harness.render(props)), undefined);
+  tree.props.onPointerEnter({ pointerType: 'mouse' });
+  tree = harness.render(props);
+  const images = nodes(panel(tree)).filter((node) => node.type === '@/components/ArchiveImage');
+  assert.deepEqual(images.map((image) => image.props.src), ['/neutral-thumb.webp', '/smile.png', '/sad.png']);
+  assert.equal(images[0].props.style, undefined, 'generated thumbnails are not cropped twice');
+  for (const image of images.slice(1)) {
+    const [x, y] = image.props.style.objectPosition.split(' ').map(parseFloat);
+    assert.ok(Math.abs(x - 30) < 0.0001 && Math.abs(y - 10) < 0.0001);
+    assert.equal(image.props.style.transform, 'scale(2)');
+    assert.equal(image.props.style.transformOrigin, image.props.style.objectPosition);
+    assert.ok(image.props.alt.includes('Aria'));
+  }
+  assert.equal(nodes(tree).find((node) => node.props?.['aria-label'] === '기본 · 웃음').props['aria-pressed'], true);
+  nodes(tree).find((node) => node.props?.title === '모든 표정 보기').props.onClick();
+  assert.ok(panel(harness.render(props)), 'clicking after hover keeps the list open');
+  nodes(tree).find((node) => node.props?.['aria-label'] === '평상복 · 슬픔').props.onClick();
+  assert.deepEqual(selections, [[1, 0]]);
+  assert.equal(panel(harness.render(props)), undefined);
+  nodes(harness.render(props)).find((node) => node.props?.title === '모든 표정 보기').props.onClick();
+  assert.ok(panel(harness.render(props)), 'touch and keyboard clicks open the list');
+  harness.render(props).props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  assert.equal(panel(harness.render(props)), undefined);
+});
+
 test('drag handle starts pointer dragging, isolates nested drags, and supports keyboard ordering', () => {
   const dragStarts = [];
   const moves = [];
