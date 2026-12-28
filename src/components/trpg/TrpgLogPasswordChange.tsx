@@ -51,7 +51,7 @@ function PasswordChangeForm({ post }: { post: Post }) {
         {FIELDS.map(({ name, label, autoComplete }) => (
           <label key={name} className="afterroll-meta block min-w-0 text-sm text-[var(--ledger-muted)]">
             {label}
-            <input type="password" name={name} required autoComplete={autoComplete} value={fields[name]} onChange={(event) => setFields((previous) => ({ ...previous, [name]: event.target.value }))} className={FIELD_CLASS} />
+            <input type={name === 'masterKey' || name === 'token' ? 'password' : 'text'} name={name} required autoComplete={autoComplete} value={fields[name]} onChange={(event) => setFields((previous) => ({ ...previous, [name]: event.target.value }))} className={FIELD_CLASS} />
           </label>
         ))}
       </fieldset>
