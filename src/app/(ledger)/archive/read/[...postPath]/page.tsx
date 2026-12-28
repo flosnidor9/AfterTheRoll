@@ -131,6 +131,7 @@ export default async function TrpgReadPage({ params }: Props) {
               sourceFormat={post.sourceFormat}
               encryptedUrl={post.htmlUrl}
               passwordKey={`${resolved.folderSlug}/${resolved.postSlug}`}
+              passwordChangePost={{ folderSlug: resolved.folderSlug, slug: resolved.postSlug, htmlPath: post.htmlPath, encrypted: post.encrypted }}
               fallbackAvatarSrc={post.gmIconSrc}
               gmName={post.gmName}
               cast={post.cast}

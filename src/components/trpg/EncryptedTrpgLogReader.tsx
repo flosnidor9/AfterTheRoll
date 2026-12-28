@@ -7,6 +7,7 @@ import type { TrpgCastEntry } from '@/lib/data/trpg';
 import { expandCcaArchive } from '@/lib/ccaArchive';
 import { useAuth } from '@/contexts/AuthContext';
 import AdminLogPasswordRecovery from './AdminLogPasswordRecovery';
+import TrpgLogPasswordChange from './TrpgLogPasswordChange';
 
 type EncryptedData = {
   salt: string;
@@ -19,6 +20,7 @@ type Props = {
   encryptedUrl: string;
   sourceFormat?: string;
   passwordKey: string;
+  passwordChangePost: { folderSlug: string; slug: string; htmlPath: string; encrypted?: boolean };
   fallbackAvatarSrc?: string;
   gmName?: string;
   cast?: TrpgCastEntry[];
@@ -59,7 +61,7 @@ async function decryptContent(data: EncryptedData, password: string): Promise<st
   return new TextDecoder().decode(decrypted);
 }
 
-export default function EncryptedTrpgLogReader({ encryptedUrl, sourceFormat, passwordKey, fallbackAvatarSrc, gmName, cast, mainChannels, whisperChannels }: Props) {
+export default function EncryptedTrpgLogReader({ encryptedUrl, sourceFormat, passwordKey, passwordChangePost, fallbackAvatarSrc, gmName, cast, mainChannels, whisperChannels }: Props) {
   const { isAdmin, user } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isEmpty, setIsEmpty] = useState(true);
@@ -148,6 +150,7 @@ export default function EncryptedTrpgLogReader({ encryptedUrl, sourceFormat, pas
           {loading ? '확인 중...' : '입장'}
         </motion.button>
       </form>
+      <TrpgLogPasswordChange post={passwordChangePost} />
       {isAdmin && user?.emailVerified && <AdminLogPasswordRecovery key={`${user.uid}/${passwordKey}`} passwordKey={passwordKey} />}
     </div>
   );

@@ -447,9 +447,10 @@ async function ensureAtomicUploadPathsAreAvailable(token: string, files: UploadF
   if (existing.some(Boolean)) throw new Error('같은 이름의 로그가 이미 있습니다. 제목을 바꿔 다시 올려 주세요.');
 }
 
-async function createAtomicUploadCommit(token: string, files: UploadFile[], message: string, removals: string[] = []) {
+async function createAtomicUploadCommit(token: string, files: UploadFile[], message: string, removals: string[] = [], target?: { branch: string; parentSha: string }) {
   const headers = { ...githubHeaders(token), 'Content-Type': 'application/json' };
-  const parentSha = await getOrCreateIncomingBranch(token);
+  const parentSha = target?.parentSha ?? await getOrCreateIncomingBranch(token);
+  const branch = target?.branch ?? INCOMING_BRANCH;
 
   const parentResponse = await fetch(githubApiUrl(TRPG_UPLOAD_REPOSITORY, `/git/commits/${parentSha}`), { headers });
   const parent = (await parentResponse.json().catch(() => null)) as { tree?: { sha?: string } } | null;
@@ -490,12 +491,95 @@ async function createAtomicUploadCommit(token: string, files: UploadFile[], mess
   const commit = (await commitResponse.json().catch(() => null)) as { sha?: string } | null;
   if (!commitResponse.ok || !commit?.sha) throw new Error('로그 커밋을 만들지 못했습니다.');
 
-  const updateResponse = await fetch(githubApiUrl(TRPG_UPLOAD_REPOSITORY, `/git/refs/heads/${INCOMING_BRANCH}`), {
+  const updateResponse = await fetch(githubApiUrl(TRPG_UPLOAD_REPOSITORY, `/git/refs/heads/${branch}`), {
     method: 'PATCH', headers, body: JSON.stringify({ sha: commit.sha, force: false }),
   });
-  if (updateResponse.status === 422) return false;
+  if (updateResponse.status === 422 || updateResponse.status === 409) return false;
   if (!updateResponse.ok) throw new Error('로그 커밋을 기본 브랜치에 반영하지 못했습니다.');
   return true;
+}
+
+export async function changeTrpgLogPassword(
+  token: string,
+  post: { folderSlug: string; slug: string; htmlPath: string; encrypted?: boolean },
+  currentPassword: string,
+  newPassword: string,
+  passwordConfirm: string,
+  masterKey: string,
+) {
+  if (!post.encrypted) throw new Error('비공개 로그만 비밀번호를 변경할 수 있습니다.');
+  if (!token.trim() || !currentPassword || !newPassword.trim() || !masterKey) throw new Error('모든 항목을 입력해 주세요.');
+  if (newPassword !== passwordConfirm) throw new Error('새 비밀번호와 확인이 일치하지 않습니다.');
+  if (newPassword === currentPassword) throw new Error('기존 비밀번호와 다른 새 비밀번호를 입력해 주세요.');
+
+  const { isEncryptedPasswordArchive, loadTrpgPasswordArchive, saveTrpgPasswordArchive } = await import('@/lib/data/firebaseTrpgPasswords');
+  await loadTrpgPasswordArchive();
+  const parentSha = await getBranchSha(token, DEFAULT_BRANCH);
+  if (!parentSha) throw new Error('로그 저장소를 읽지 못했습니다. GitHub 토큰 권한을 확인해 주세요.');
+
+  async function readFile(path: string) {
+    const response = await fetch(`${githubContentsUrl(TRPG_UPLOAD_REPOSITORY, path)}?ref=${parentSha}`, {
+      headers: { ...githubHeaders(token), Accept: 'application/vnd.github.raw+json' },
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error('로그 또는 비밀번호 목록을 읽지 못했습니다. 저장소와 토큰 권한을 확인해 주세요.');
+    return response.text();
+  }
+
+  const passwordKey = `${post.folderSlug}/${post.slug}`;
+  const normalizedPath = post.htmlPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const sourcePath = normalizedPath.startsWith('images/')
+    ? `public/${normalizedPath}`
+    : `${TRPG_UPLOAD_ROOT}/${post.folderSlug}/${normalizedPath}`;
+  if (!sourcePath.startsWith(`${TRPG_UPLOAD_ROOT}/`) || !normalizedPath
+    || [passwordKey, sourcePath].some((path) => path.split('/').some((part) => !part || part === '.' || part === '..'))) {
+    throw new Error('로그 파일 경로가 올바르지 않습니다.');
+  }
+  // Read both files at one immutable revision; a concurrent change must never
+  // leave the password index and encrypted log using different passwords.
+  const archive: unknown = JSON.parse(await readFile('passwords.enc.json'));
+  if (!isEncryptedPasswordArchive(archive)) throw new Error('암호화된 비밀번호 목록 형식이 올바르지 않습니다.');
+  let entries: unknown;
+  try {
+    entries = JSON.parse(await decryptWithMasterKey(archive, masterKey));
+  } catch {
+    throw new Error('마스터키가 올바르지 않습니다.');
+  }
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries)
+    || !Object.values(entries).every((value) => typeof value === 'string')) {
+    throw new Error('비밀번호 목록 형식이 올바르지 않습니다.');
+  }
+  const passwords = entries as Record<string, string>;
+  const savedPassword = Object.hasOwn(passwords, passwordKey) ? passwords[passwordKey]
+    : Object.hasOwn(passwords, post.slug) ? passwords[post.slug] : undefined;
+  if (savedPassword !== currentPassword) throw new Error('기존 비밀번호가 올바르지 않습니다.');
+
+  let source = await readFile(sourcePath);
+  let payload: unknown;
+  try { payload = JSON.parse(source); } catch { /* Plain HTML is encrypted at deployment. */ }
+  if (isEncryptedPasswordArchive(payload)) {
+    try {
+      source = await decryptWithMasterKey(payload, currentPassword);
+    } catch {
+      throw new Error('기존 비밀번호로 로그를 열 수 없습니다. 비밀번호 목록과 로그를 확인해 주세요.');
+    }
+  } else if (post.htmlPath.endsWith('.json')) {
+    throw new Error('아직 처리 중인 로그입니다. 배포가 끝난 뒤 다시 시도해 주세요.');
+  }
+  const encryptedContent = await encryptTrpgLogContent(source, newPassword);
+  // Keep legacy slug-only entries for other logs that may still use them.
+  const encryptedArchive = await encryptWithMasterKey(JSON.stringify({ ...passwords, [passwordKey]: newPassword }, null, 2), masterKey);
+  await loadTrpgPasswordArchive();
+  const committed = await createAtomicUploadCommit(token, [
+    { path: sourcePath, content: encryptedContent },
+    { path: 'passwords.enc.json', content: JSON.stringify(encryptedArchive, null, 2) },
+  ], `Change password for TRPG log: ${passwordKey}`, [], { branch: DEFAULT_BRANCH, parentSha });
+  if (!committed) throw new Error('다른 변경과 충돌했습니다. 최신 비밀번호를 확인한 뒤 다시 시도해 주세요.');
+  try {
+    await saveTrpgPasswordArchive(encryptedArchive);
+  } catch {
+    throw new Error('비밀번호 변경은 저장되었습니다. 배포 후 새 비밀번호를 사용해 주세요. 관리자 보관함 동기화에 실패했으므로 저장소의 최신 passwords.enc.json으로 보관함을 갱신해 주세요.');
+  }
 }
 
 export async function commitTrpgUploadAtomically(token: string, draft: TrpgUploadDraft) {
